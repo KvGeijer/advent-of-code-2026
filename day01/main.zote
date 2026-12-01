@@ -1,0 +1,4 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+read("input.txt") >> ints >> count >> map(\>> rev) >> sort >> [-3:] >> map(\>> [1]) >> prod >> print;
