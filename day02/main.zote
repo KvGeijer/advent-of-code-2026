@@ -1,0 +1,21 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+path := "roygbv" >> enumerate >> map(rev) >> dict;
+input := read("input.txt") >> trim >> map(\p -> path[p]);
+fn dist(f, t) -> (t - 1 - f) % len(path) + 1;
+
+// Part 1
+input >> foldl([0, 0], \(f, s), t -> [t, dist(f, t) + s]) >> [1] >> print;
+
+// Part 2 semi-mathy
+// Would have been nicer (avoided the two maps) if we had a sort_by function
+// Fun to do in this functional way, but way longer code than it should have been...
+input >> count >> map(\(k, v) -> [(k-1) % len(path), v]) >> sort >> rev >> map(\(k, v) -> [(k+1) % len(path), v])
+  >> foldl([0, 0], \(l, s), (p, c) -> [p, s + dist(l, p) + (c-1)*len(path)]) >> [1] >> print;
+
+// Part 2 more mathy (no dependent loop)
+// sum(len(path) * count_i) - dist(min_non_zero, 0)
+counts := input >> count >> print;
+counts >> map(\(_, c) -> c*len(path)) >> sum 
+  >> sub(counts >> keys >> filter(\>> neq(0)) >> minimum >> dist(0)) >> print;
