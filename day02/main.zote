@@ -16,6 +16,6 @@ input >> count >> map(\(k, v) -> [(k-1) % len(path), v]) >> sort >> rev >> map(\
 
 // Part 2 more mathy (no dependent loop)
 // sum(len(path) * count_i) - dist(min_non_zero, 0)
-counts := input >> count >> print;
-counts >> map(\(_, c) -> c*len(path)) >> sum 
+counts := input >> count;
+counts >> values >> sum >> mul(len(path))  
   >> sub(counts >> keys >> filter(\>> neq(0)) >> minimum >> dist(0)) >> print;
