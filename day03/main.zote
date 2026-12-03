@@ -1,0 +1,59 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+trees := read("input.txt") >> trim >> parse_matrix_dict >> list >> filter(\>> [1] >> eq("#")) >> map(\>> [0]);
+tree_set := trees >> set;
+// I want this as dict, from row -> sorted pos. Ok to miss empty rows
+get_rows := \>> sort >> foldl([[0, []]], \acc_rows, pos -> if pos[0] == acc_rows[-1][0] { pos >> push(acc_rows[-1][1]); acc_rows } else {[pos[0], [pos]] >> push(acc_rows); acc_rows}); 
+tree_rows := trees >> get_rows >> dict;
+tree_cols := trees >> map(rev) >> get_rows >> map(\(r, ps) -> [r, ps >> map(rev)]) >> dict;
+
+
+// Part 1. Accedentally thought rectangles, not just squares, so can be way more efficient
+tree_set >> keys 
+    >> map(\(r, c) -> 
+        combinations(tree_rows[r] >> filter(\>> [1] >> gt(c)), tree_cols[c] >> filter(\>> [0] >> gt(r)))
+        >> map(\((_, c2), (r2, _)) -> [r2, c2]) 
+        >> set >> keys 
+        >> filter(\(r2, c2) -> r2 - r == c2 - c) // Enforces only squares
+        >> filter(\>> in(tree_set)) 
+        >> len
+    )
+    >> sum >> print;
+
+
+
+// Part 1 Adapted to only squares. Way nicer :)
+tree_set >> keys 
+    >> map(\(r, c) -> tree_rows[r] 
+        >> filter(\>> [1] >> gt(c))
+        >> filter(\(_, c2) -> {offset := c2 - c; in([r+offset, c], tree_set) and in([r+offset, c2], tree_set)})
+        >> len
+    )
+    >> sum >> print;
+
+
+// Part 2 with loop
+total := 0;
+for (i, pos) in tree_set >> keys >> sort >> enumerate {
+    total += tree_set >> keys >> sort >> [i+1:] 
+        >> map(\p0 -> {
+            (offr, oc) := [p0[0] - pos[0], p0[1] - pos[1]];
+            rot := [oc, -offr];
+            in(p0 >> vadd(rot), tree_set) and in(pos >> vadd(rot), tree_set)
+        }) >> sum;
+}
+total >> div(2) >> print;
+
+// Part 2 simple functional (counts every square 4 times, so div by 4)
+tree_set >> keys
+    >> combinations(tree_set >> keys)
+    >> filter(\(pos, p0) -> {
+        (offr, oc) := [p0[0] - pos[0], p0[1] - pos[1]];
+        rot := [oc, -offr];
+        pos != p0 and in(p0 >> vadd(rot), tree_set) and in(pos >> vadd(rot), tree_set)
+    }) 
+    >> len
+    >> div(4)
+    >> print;
+
