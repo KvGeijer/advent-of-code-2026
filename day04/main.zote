@@ -1,0 +1,28 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+fn min_len(str) -> {
+    for s in [1:len(str) + 1] {
+        chunks := str >> chunk_by(s);
+        pattern := chunks[0];
+        ok := true;
+        for chunk in chunks[1:] {
+            for i in [0:s] if i < len(chunk) {
+                if pattern[i] == '?' and chunk[i] != '?' 
+                    pattern[i] = chunk[i]
+                else if chunk[i] != '?' and pattern[i] != chunk[i] {
+                    ok = false;
+                    break; 
+                }
+            }
+            if !ok break;
+        }      
+        if ok return s;
+    }
+} 
+
+// Part 1
+read("input.txt") >> trim >> split("\n") >> map(min_len) >> sum >> print;
+
+// Part 2
+read("input.txt") >> trim >> filter(\>> neq("\n")) >> min_len >> print;

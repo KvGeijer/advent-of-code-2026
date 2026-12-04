@@ -93,4 +93,21 @@ fn find(coll, item) -> {
 }
 
 // Adds two vectors of equal length
-fn addv(x, y) -> zip(x, y) >> map(sum);
+fn vadd(x, y) -> zip(x, y) >> map(sum);
+
+// Cartesian product of two vectors
+fn combinations(xs, ys) -> {
+	out := [];
+	for x in xs for y in ys [x, y] >> push(out);
+	out
+}
+
+fn chunk_by(coll, size) -> {
+	out := [];
+	i := 0;
+	while i < len(coll) {
+		push(coll[i:i+size], out);
+		i += size;
+	}
+	return out;
+}
