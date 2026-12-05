@@ -1,0 +1,41 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+
+buttons := read('input.txt') >> trim >> split(" ") >> map(\s -> {
+    nbrs := s >> ints;
+        if ('*' >> in(s)) \>> mul(nbrs[0])
+        else if ('/' >> in(s)) \>> div(nbrs[0])
+        else if ('->' >> in(s)) \>> str >> map(\c -> if int(c) == nbrs[0] nbrs[1] else int(c)) >> foldl(0, \acc, in -> acc*10 + in)
+        else if ('oct' >> in(s)) \nbr -> {
+            oct := 0;
+            i := -1;
+            while nbr > 0 {
+                oct += (nbr % 8) * 10^(i += 1);
+                nbr /= 8;
+            }
+            oct
+        }
+        else if ('bksp' >> in(s)) \>> div(10)
+        else \>> mul(10) >> add(nbrs[0])
+    });
+
+states := [0];
+visited := set(states);
+presses := 0;
+while (states) {
+    new_states := [];
+
+    for state in states for button in buttons {
+        new := state >> button;
+        if new < 10000 and !in(new, visited)
+            new >> push(new_states) >> insert(visited);
+    }
+
+    if (presses += 1) == 3 
+        visited >> keys >> sum >> print;
+
+    states = new_states;
+}
+
+visited >> keys >> sum >> print;
