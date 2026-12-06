@@ -2,63 +2,40 @@ include!("stdlib");
 include!("../aoc.zote");
 
 conns := dict();
-for (f, tos) in read("input.txt") >> split("\n") >> map(\>> split("-")) for to in tos >> split(",") for (x, y) in [[to, f], [f, to]]
+for nbrs in read("input.txt") >> split("\n") >> map(ints) for to in nbrs[1:] for (x, y) in [[to, nbrs[0]], [nbrs[0], to]]
     if !in(x, conns) conns[x] = [y]
     else y >> push(conns[x]);
 
-// Part 1, 4-way bfs nice way
-corners := conns >> list >> filter(\>> [1] >> len >> eq(2)) >> map(\>> [0]);
-now := corners;
-visited := set(now);
-while len(now) > 1 {
-    next := [];
-
-    for p in now for n in conns[p] if !in(n, visited)
-        n >> push(next) >> insert(visited);
-
-    now = next;
-}
-now >> [0] >> print;
-
-// Part 1 using 4 separate BFS
+// Part 1 using 4 separate BFS (Can do one multi-start BFS)
+cache := dict();
 fn sssp(s) -> {
+    if in(s, cache) return cache[s];
     queue := [[0, s]];
-    dists := dict();
-    dists[s] = 0;
+    dists := dict(queue);
     for (d, p) in queue 
         for n in conns[p] if !in(n, dists) {
             dists[n] = d + 1;
             [d+1, n] >> push(queue);
         }
-    dists
+    cache[s] = dists
 }
-fn dist(f, t) -> sssp(str(f))[str(t)];
+fn dist(f, t) -> sssp(f)[t];
 
-cdists := corners >> map(sssp);
-mid := conns >> keys >> filter(\k -> cdists >> map(\>> [k]) >> set >> len >> eq(1)) >> [0] >> print;
+// Part 1: Find all corners (only need 3..) and then find their equidistant point
+corners := conns >> list >> filter(\>> [1] >> len >> eq(2)) >> map(\>> [0]);
+conns >> keys >> filter(\k -> corners >> map(\>> sssp >> [k]) >> set >> len >> eq(1)) >> [0] >> print;
 
-// Part 2
-given_dists := ["1", "2", "3"] >> map(\>> sssp);
-given_dists = conns >> keys >> map(\k -> [k, given_dists >> map(\>> [k])]) >> dict;
+// Part 2: first find the upper left and right corners, then their coords, then 2026' coords with them.
+// upper left corner in dir 3 -> 1, and upper right 3 -> 2
+(ulc, urc) := [1, 2] >> map(\ci -> corners >> map(\c -> [dist(c, 3) - dist(c, ci), c]) >> maximum >> [1]);
 
-// given_dists := [1:4] >> map(\>> str >> sssp >> list) >> enumerate >> concat >> sort >> chunk_by(3) >> map(\xs -> [xs[0][0], xs >> map(\>> [1]) >> sort]) >> dict;
-goal := given_dists['2026'] >> print(": dists to 2026");
-
-pots := given_dists >> list >> filter(\(k, vs) -> vs == goal) >> map(\>> [0]) >> print(": Same dists as 2026");
-
-fn cont_diag(id) -> {
-    diags := conns[id] >> map(\n -> conns[n]) >> concat >> count >> list >> filter(\(k, c) -> c == 2) >> map(\>> [0]);
-    corr_diag := diags >> filter(\>> in(pots));
-    if corr_diag >> len >> eq(1) {
-        diags >> filter(\>> dist(corr_diag[0]) >> eq(4)) >> [0] // Slow
-    } else nil
+offset := [0, 0];
+side_len := dist(1, 2)/(47 - 29 + 59 - 30); // Abort if this is not 1, otherwise normalie in coords below
+fn coord(x) -> {
+    row := (dist(ulc, x) + dist(urc, x) - dist(ulc, urc))/2; 
+    [row, dist(ulc, x) - row] >> vadd(offset)
 }
-diag_ends := pots >> map(cont_diag) >> filter(\>> neq(nil)) >> print(": Diag ends");
+offset = [47, 30] >> vsub(coord(1));
 
-diag_end := "865";
-given_dists[diag_end] >> print("END GIVEN DISTS");
-diag_end_dists := sssp(diag_end);
-
-
-pots >> map(\p -> diag_end_dists[p]) >> zip(pots) >> sort >> print("SORSET");
+coord(2026) >> print;
 
