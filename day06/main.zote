@@ -1,0 +1,64 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+conns := dict();
+for (f, tos) in read("input.txt") >> split("\n") >> map(\>> split("-")) for to in tos >> split(",") for (x, y) in [[to, f], [f, to]]
+    if !in(x, conns) conns[x] = [y]
+    else y >> push(conns[x]);
+
+// Part 1, 4-way bfs nice way
+corners := conns >> list >> filter(\>> [1] >> len >> eq(2)) >> map(\>> [0]);
+now := corners;
+visited := set(now);
+while len(now) > 1 {
+    next := [];
+
+    for p in now for n in conns[p] if !in(n, visited)
+        n >> push(next) >> insert(visited);
+
+    now = next;
+}
+now >> [0] >> print;
+
+// Part 1 using 4 separate BFS
+fn sssp(s) -> {
+    queue := [[0, s]];
+    dists := dict();
+    dists[s] = 0;
+    for (d, p) in queue 
+        for n in conns[p] if !in(n, dists) {
+            dists[n] = d + 1;
+            [d+1, n] >> push(queue);
+        }
+    dists
+}
+fn dist(f, t) -> sssp(str(f))[str(t)];
+
+cdists := corners >> map(sssp);
+mid := conns >> keys >> filter(\k -> cdists >> map(\>> [k]) >> set >> len >> eq(1)) >> [0] >> print;
+
+// Part 2
+given_dists := ["1", "2", "3"] >> map(\>> sssp);
+given_dists = conns >> keys >> map(\k -> [k, given_dists >> map(\>> [k])]) >> dict;
+
+// given_dists := [1:4] >> map(\>> str >> sssp >> list) >> enumerate >> concat >> sort >> chunk_by(3) >> map(\xs -> [xs[0][0], xs >> map(\>> [1]) >> sort]) >> dict;
+goal := given_dists['2026'] >> print(": dists to 2026");
+
+pots := given_dists >> list >> filter(\(k, vs) -> vs == goal) >> map(\>> [0]) >> print(": Same dists as 2026");
+
+fn cont_diag(id) -> {
+    diags := conns[id] >> map(\n -> conns[n]) >> concat >> count >> list >> filter(\(k, c) -> c == 2) >> map(\>> [0]);
+    corr_diag := diags >> filter(\>> in(pots));
+    if corr_diag >> len >> eq(1) {
+        diags >> filter(\>> dist(corr_diag[0]) >> eq(4)) >> [0] // Slow
+    } else nil
+}
+diag_ends := pots >> map(cont_diag) >> filter(\>> neq(nil)) >> print(": Diag ends");
+
+diag_end := "865";
+given_dists[diag_end] >> print("END GIVEN DISTS");
+diag_end_dists := sssp(diag_end);
+
+
+pots >> map(\p -> diag_end_dists[p]) >> zip(pots) >> sort >> print("SORSET");
+
