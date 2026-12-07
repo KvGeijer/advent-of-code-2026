@@ -1,0 +1,68 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+instr := read('input.txt') >> trim >> split("\n") >> map(\>> split(' ') >> \l -> [l[0], l[1:]]) >> dict;
+
+poss := dict();
+fn dfs(target) -> {
+    if target >> in(poss) return poss[target]
+    else {
+        line := instr[target];
+        poss[target] = match line[1] {
+            'at' -> line[-1] >> ints,
+            'between' -> 
+                vsub(dfs(line[-1]), dfs(line[-3])) >> map(\>> div(2)) >> vadd(dfs(line[-3])), 
+            _ -> dfs(line[-1]) >> vadd(line[1] >> ints),
+        }
+    }
+}
+
+// Part 1 with dfs
+dfs("SHOVEL") >> print;
+
+// Part 2, output equation system
+
+// We actually don't need this, but I thought we did, so keeping it to show I did it at least.
+// The idea was to only keep equations for variables which could be reached through X.
+// Very inefficient implementation.
+// Cuts down the output, but is actually not needed.
+touched := set();
+lines := read('input.txt') >> trim >> split("\n");
+fn touch_dfs(target) -> {
+    if in(target, touched) return
+    else target >> insert(touched);
+    for line in lines if target >> in(line >> split(" ")) {
+        sline := line >> split(" ");
+        match sline[2] {
+            'at' -> {}, // already added
+            'between' -> {
+                touch_dfs(sline[0]);
+                touch_dfs(sline[-3]);
+                touch_dfs(sline[-1]);
+            } 
+            _ -> {
+                touch_dfs(sline[0]);
+                touch_dfs(sline[-1]);
+            }
+        }
+    }
+}
+touch_dfs("X");
+
+// Now just print the system of equations, and feed it into a tool like z3...
+for line in read('input.txt') >> trim >> split("\n") >> map(\>> split(' ')) {
+    match line[2] {
+        'at' -> if in(line[0], touched) 
+            print(line[0], " = ", line[3] >> ints),
+        'between' -> if in(line[0], touched) and in(line[-1], touched) and in(line[-3], touched) 
+            print(line[-1], ' = 2*', line[0], " - ", line[-3]),
+        _ -> if in(line[0], touched) and in(line[-1], touched)
+            print(line[0], " = ", line[-1], " + ", line[2] >> ints),
+    }
+}
+
+
+
+
+
+
