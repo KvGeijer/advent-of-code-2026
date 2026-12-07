@@ -1,0 +1,69 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+// Solves part 2 using halfway gaussian elimination
+
+// 1: Find all variables:
+lines := read('input.txt') >> trim >> split("\n") >> map(\>> split(' '));
+vars := lines >> map(\sl -> 
+    match(sl[2]) {
+        'at' -> [sl[0]],
+        'between' -> [sl[0], sl[-1], sl[-3]],
+        _ -> [sl[0], sl[-1]],
+    }) >> concat >> set;
+
+var_ids := vars >> keys >> enumerate >> map(rev) >> dict;
+
+// 2: Set up system AX + C = 0
+// mat = A: 788 x 899 (898 variables), so, underdetermined system
+mat := lines >> map(\_ -> vars >> keys >> map(\>> const(0)) >> append([[0, 0]]));
+for (i, sl) in lines >> enumerate {
+    match(sl[2]) {
+        'at' -> {
+            mat[i][-1] = sl[-1] >> ints >> map(float);
+            mat[i][var_ids[sl[0]]] = -1.0;
+        }
+        'between' -> {
+            id1 := var_ids[sl[0]];
+            id2 := var_ids[sl[-3]];
+            id3 := var_ids[sl[-1]];
+            mat[i][id2] = -1.0;
+            mat[i][id3] = -1.0;
+            mat[i][id1] = 2.0;
+        }
+        _ -> {
+            id1 := var_ids[sl[0]];
+            id2 := var_ids[sl[-1]];
+            mat[i][id1] = -1.0;
+            mat[i][id2] = 1.0;
+            mat[i][-1] = sl[2] >> ints >> map(float);
+        }
+    };
+}
+
+// 3: Move X to the last column (var_ids is now wrong) 
+//    Then, a single pass of forward-elimination (making the matrix triangular) should fix it (if unique)
+xi := var_ids['X'];
+for row in mat (row[xi], row[-2]) = [row[-2], row[xi]];
+
+eps := 0.00000001;
+p := 0; // Pivot column
+for c in [0:len(vars)] {
+    // Find the pivot row
+    r := p;
+    while r < len(mat) and abs(mat[r][c]) < eps r += 1;
+    if r == len(mat) continue; // No pivot found for this col, so go to next
+    (mat[r], mat[p]) = [mat[p], mat[r]]; // Swap the pivot row to be the next pivot row
+
+    for r in [p+1: len(mat)] if abs(mat[r][c]) > eps {
+        f := mat[r][c] / mat[p][c]; // The factor of the pivot row we remove from everyone else
+        for j in [c:len(vars)] mat[r][j] -= f*mat[p][j];
+        mat[r][-1] = mat[r][-1] >> vsub(mat[p][-1] >> map(\>> mul(f))); // Also the constant factor (which is a vector)
+    }
+    p += 1;
+}
+
+// Now, as we know we can solve X, it should just be a*x = c (could also sanity check that all other inds are 0)
+mat[p-1][-1] >> map(\>> div(-mat[p-1][-2])) >> print;
+
+

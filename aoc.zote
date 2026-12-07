@@ -86,6 +86,12 @@ fn foldl(coll, acc, func) -> {
 	acc
 }
 
+// The classic right fold from functional languages
+fn foldr(coll, acc, func) -> {
+	for item in coll >> rev acc = func(acc, item);
+	acc
+}
+
 // Return the first index in coll equal to item, or nil if not existing
 fn find(coll, item) -> {
 	for (i, val) in coll >> enumerate if val == item return i;
@@ -94,6 +100,9 @@ fn find(coll, item) -> {
 
 // Adds two vectors of equal length
 fn vadd(x, y) -> zip(x, y) >> map(sum);
+
+// Subtracts two vectors of equal length
+fn vsub(x, y) -> zip(x, y) >> map(\(x, y) -> x - y);
 
 // Cartesian product of two vectors
 fn combinations(xs, ys) -> {
