@@ -1,0 +1,14 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+seed := read('input.txt') >> split("\n") >> [0] >> split(" ") >> [-1];
+(start, length) := read('input.txt') >> ints;
+
+word := seed;
+i := 0;
+while len(word) < length + start {
+    word = word ++ (word[i:2*i + 1] >> rev);
+    i += 1;
+}
+
+word[(start-1):(start-1+length)] >> print;
