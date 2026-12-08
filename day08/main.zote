@@ -4,11 +4,15 @@ include!("../aoc.zote");
 seed := read('input.txt') >> split("\n") >> [0] >> split(" ") >> [-1];
 (start, length) := read('input.txt') >> ints;
 
-word := seed;
-i := 0;
-while len(word) < length + start {
-    word = word ++ (word[i:2*i + 1] >> rev);
-    i += 1;
+fn find_pos(pos) -> {
+    if pos < len(seed)
+        seed[pos]
+    else {
+        chunk_size := (2*float(pos - len(seed)) + 0.25 + 0.0001)^0.5 + 0.5 >> floor;
+        derived_from := chunk_size + (chunk_size+1)*chunk_size/2 + len(seed) - pos - 2;
+        find_pos(derived_from)
+    }
 }
 
-word[(start-1):(start-1+length)] >> print;
+for offset in [0, 100000000000000]
+    [0:length] >> map(\>> add(start - 1 + offset) >> find_pos) >> join("") >> print;
