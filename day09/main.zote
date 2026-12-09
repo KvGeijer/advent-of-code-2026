@@ -1,0 +1,106 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+grid := read('input.txt') >> parse_matrix_dict;
+
+fn print_grid() -> {
+    print("----------------");
+    row := 0;
+    rc := "";
+    for ((r, _), c) in grid >> list >> sort {
+        if r != row {
+            row = r;
+            print(rc);
+            rc = c >> clone;
+        } else {
+            c >> push(rc);
+        }
+    }
+    print(rc);
+    print("----------------");
+}
+
+fn score() -> 
+    grid >> map(\((r,c), v) -> (1 + r + 1000*c) * match v {
+        "|" -> 2,
+        "-" -> 3,
+        "F" -> 5,
+        "7" -> 7,
+        "L" -> 11,
+        "J" -> 13,
+        "." -> 0,
+        "#" -> 0,
+    }) >> sum;
+
+fn try_repair_forced(pos) -> {
+    shape := pos >> get_or(grid, "#");
+    if shape == '.' {
+        (r, c) := pos;
+    
+        // Now, get all its neighbors, try to see how they connect.
+        // Two cases where we can connect this one:
+        //    1) Two neighbors connect directly to this one.
+        //    2) Only two available neighs, the others don't connect.
+        possible := "|-FL7J";
+        // Just do it manually...
+        // Up
+        {
+            conn := [r - 1, c] >> get_or(grid, "#");
+            if conn >> in("|F7") {
+                // Have to connect
+                possible = possible >> filter(\>> in("|JL"));
+            } else if conn >> in("#-LJ") {
+                // Can't connect
+                possible = possible >> filter(\>> in("-7F"));
+            }
+        }
+        // Right
+        {
+            conn := [r, c + 1] >> get_or(grid, "#");
+            if conn >> in("-J7") {
+                // Have to connect
+                possible = possible >> filter(\>> in("-FL"));
+            } else if conn >> in("#|LF") {
+                // Can't connect
+                possible = possible >> filter(\>> in("|7J"));
+            }
+        }
+        // Down
+        {
+            conn := [r + 1, c] >> get_or(grid, "#");
+            if conn >> in("|LJ") {
+                // Have to connect
+                possible = possible >> filter(\>> in("|7F"));
+            } else if conn >> in("#-F7") {
+                // Can't connect
+                possible = possible >> filter(\>> in("-LJ"));
+            }
+        }
+        // Left
+        {
+            conn := [r, c - 1] >> get_or(grid, "#");
+            if conn >> in("-LF") {
+                // Have to connect
+                possible = possible >> filter(\>> in("-7J"));
+            } else if conn >> in("#|J7") {
+                // Can't connect
+                possible = possible >> filter(\>> in("|FL"));
+            }
+        }
+        // Potentially update
+        if possible >> len >> eq(1) {
+            grid[pos] = possible[0];
+            for n in pos >> neighs4 try_repair_forced(n);
+        }
+    }
+}
+
+// Naive all initial start
+for (pos, char) in grid try_repair_forced(pos);
+
+// Part 1
+score() >> print;
+
+
+
+
