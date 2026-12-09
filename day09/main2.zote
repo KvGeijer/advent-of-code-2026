@@ -1,0 +1,231 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+up := [-1, 0];
+down := [1, 0];
+right := [0, 1];
+left := [0, -1];
+dir_chars := "|-FL7J";
+fn char_to_neighs(p, c) -> match c {
+    '#' -> [],
+    '|' -> [vadd(up, p), vadd(down, p)],
+    '-' -> [vadd(left, p), vadd(right, p)],
+    'F' -> [vadd(down, p), vadd(right, p)],
+    'L' -> [vadd(up, p), vadd(right, p)],
+    '7' -> [vadd(left, p), vadd(down, p)],
+    'J' -> [vadd(left, p), vadd(up, p)],
+    '.' -> p >> neighs4,
+};
+input := "input.txt";
+grid := read(input) >> parse_matrix_dict >> map(\(p, c) -> [p, char_to_neighs(p, c)]) >> dict;
+grid = grid >> map(\(p, ns) -> if len(ns) <= 2 [p, ns] else [p, ns >> filter(\n -> in(p, get_or(n, grid, [])))]) >> dict;
+// Each pos has a list of its connected neighbors (more than 2 if uncertain)
+
+fn poss_from_dir(dir) -> {
+    match dir {
+        (1, 0) -> "|7F",
+        (-1, 0) -> "|LJ",
+        (0, 1) -> "-7J",
+        (0, -1) -> "-LF",
+    }
+}
+
+wire_unions := grid >> keys >> map(\k -> [k, [k, 1]]) >> dict; // pos -> group leader, group size
+fn find_lead(pos) -> {
+    if wire_unions[pos][0] == pos pos
+    else wire_unions[pos][0] = find_lead(wire_unions[pos][0])
+}
+fn connect_pos(pos) -> {
+    (r, c) := pos;
+    neighs := grid[pos];
+    for other in neighs if len(grid[other]) == 2 {
+        // Default insert
+        if !in(pos, wire_unions) wire_unions[pos] = [pos, 1];
+        if !in(other, wire_unions) wire_unions[other] = [other, 1];
+        // Try to merge them, if the other is a wire
+        pos_lead := find_lead(pos);
+        other_lead := find_lead(other);
+        if other_lead != pos_lead {
+            pos_size := wire_unions[pos_lead][1];
+            other_size := wire_unions[other_lead][1];
+            if other_size > pos_size {
+                wire_unions[other_lead][1] += pos_size;
+                wire_unions[pos][0] = other_lead;
+                wire_unions[pos_lead][0] = other_lead;
+            } else {
+                wire_unions[pos_lead][1] += other_size;
+                wire_unions[other][0] = pos_lead;
+                wire_unions[other_lead][0] = pos_lead;
+            }
+        }
+    }
+}
+fn connect_unions() -> {
+    // Try merge unions in all positions
+    for (pos, neighs) in grid if len(neighs) == 2
+        connect_pos(pos);
+}
+
+fn neighs_to_char(pos, neighs) -> {
+    match len(neighs) {
+        2 -> dir_chars >> filter(\c -> char_to_neighs(pos, c) >> sort >> eq(neighs >> sort)),
+        0 -> "#",
+        _ -> ".",
+    }
+} 
+
+fn score() -> 
+    grid >> map(\((r,c), neighs) -> (1 + r + 1000*c) * match neighs_to_char([r,c], neighs) {
+        "|" -> 2,
+        "-" -> 3,
+        "F" -> 5,
+        "7" -> 7,
+        "L" -> 11,
+        "J" -> 13,
+        _ -> 0,
+    }) >> sum;
+
+fn try_repair_forced(pos) -> {
+    if len(get_or(pos, grid, [])) > 2 and try_repair_direct(pos) 
+        for n in pos >> neighs4 try_repair_forced(n);
+}
+
+fn try_repair_direct(pos) -> {
+    if len(grid[pos]) <= 2 return false;
+    (r, c) := pos;
+
+    fixed := [];
+    poss := [];
+    for n in grid[pos] {
+        if pos >> in(grid[n]) {
+            if len(grid[n]) == 2 {
+                n >> push(fixed);  
+            } else {
+                n >> push(poss);        
+            }
+        } 
+    }
+    if len(fixed) == 2
+        grid[pos] = fixed
+    else
+        grid[pos] = fixed ++ poss;
+
+    return len(grid[pos]) == 2;
+}
+
+// Naive all initial start
+for (pos, char) in grid {
+    try_repair_forced(pos);
+}
+
+// Part 1
+score() >> print;
+
+fn get_region_entries(pos) -> {
+    // Flood fill, find all . in region. Also find all entries to them.
+    entries := [];
+    inds := set();
+    pos >> insert(inds);
+    next := [pos];
+    while next {
+        p := next >> pop;
+        (r, c) := p;
+        for n in neighs4(p) if len(get_or(n, grid, [])) > 2 {
+            if !in(n, inds) {
+                n >> insert(inds);
+                n >> push(next);
+            }
+        } else if p >> in(get_or(n, grid, [])) {
+            [n, p] >> push(entries)
+        }
+    }
+    [inds, entries]
+} 
+
+// Checks if a region seems to be valid, containing an even amount of entries/exits, not just connected to each other.
+fn check_valid_region(pos) -> {
+    (vis, entries) := get_region_entries(pos);
+    entry_leads := entries >> map(\(f, t) -> f >> find_lead);
+    [!(len(entry_leads) % 2 == 1 or len(set(entry_leads)) == 1), vis]
+}
+
+fn try_repair_indirect(to, from) -> {
+    // The idea here, is to see where we can go.
+    // Now we just take one step in any direction, and if that creates invalid regions, then we don't take that step   
+    for poss_neigh in grid[to] if poss_neigh != from and len(grid[to]) > 2 {
+        // Temporarily make the connection, see if it breaks, if so, remove it from possible neighs
+        old_to_n := grid[to];
+        grid[to] = [from, poss_neigh];
+
+        // Now, see if poss_neigh only has one valid state
+        old_poss_neigh_n := grid[poss_neigh];
+        try_repair_direct(poss_neigh);
+
+        // Have we accidentally connected the same wire in a group?
+        works := true;
+        if len(grid[poss_neigh]) == 2 {
+            other_from := grid[poss_neigh] >> filter(\>> neq(to)) >> [0];
+            if find_lead(from) == find_lead(other_from) {
+                // Yes! Now they are connected, so we cannot do this!
+                works = false;
+            } 
+        } else {
+            // Now, also check that the remaining region is still valid
+            vis := set();
+            for pot_old_neigh in (old_to_n ++ old_poss_neigh_n)
+                if !in(pot_old_neigh, vis) and len(grid[pot_old_neigh]) > 2 {
+                    (valid, visited) := check_valid_region(pot_old_neigh); 
+                    if !valid {
+                        works = false;
+                        break;
+                    }
+                    vis = vis >> intersect(visited);
+                }
+        }
+
+        grid[to] = old_to_n;
+        grid[poss_neigh] = old_poss_neigh_n;
+        if !works {
+			// Remove from each others dicts
+            grid[to] = grid[to] >> filter(\>> neq(poss_neigh));
+            grid[poss_neigh] = grid[poss_neigh] >> filter(\>> neq(to));
+        }
+    }	
+	len(grid[to]) == 2
+}
+
+fn try_repair_all_indirect() -> {
+	for pos in grid >> keys {
+		if len(grid[pos]) > 2 for neigh in grid[pos] if len(grid[neigh]) == 2 {
+			try_repair_indirect(pos, neigh);
+		}
+	}
+}
+
+fn count_dots() -> grid >> values >> filter(\>> len >> gt(2)) >> len;
+
+// Now, try to be a bit more forcing
+last := count_dots();
+connect_unions();
+while true {
+    // try_repair_regions();
+	try_repair_all_indirect();
+    
+    if count_dots() == last break;
+    for (pos, char) in grid {
+        try_repair_forced(pos);
+    }
+    connect_unions();
+    last = count_dots();
+}
+
+if count_dots() {
+    print("Terminated before finding correct solution");
+    print("Dots left: ", count_dots());
+} else {
+    score() >> print;
+}
+
+
+
+
