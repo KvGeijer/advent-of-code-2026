@@ -9,44 +9,22 @@ fn dfs_from_sink(sink, grid, dists) -> {
 		}
     }
     dfs(sink, 0); 
-	dists
 }
 
-fn solve_region_p1(grid) -> {
+fn solve_region(grid) -> {
     (sources, sinks) := ["@", "S"] >> map(\t -> grid >> list >> sort >> filter(\(p, c) -> c == t) >> map(\>> [0]));
 
 	dists := dict();
 	for (source, sink) in zip(sources, sinks)
 		dfs_from_sink(sink, grid, dists);
-
-	sources >> map(\s -> dists[s]) >> sum
-}
-
-fn solve_region_p2(grid) -> {
-    (sources, sinks) := ["@", "S"] >> map(\t -> grid >> list >> sort >> filter(\(p, c) -> c == t) >> map(\>> [0]));
-
-	dists := dict();
-	for (source, sink) in zip(sources, sinks)
-		dfs_from_sink(sink, grid, dists);
-
-	// Now, we want to do synchronous pathing, but loosely following the paths.
-	// We cannot do a pure BFS, as then we blow the state space.
-	// We cannot do a pure DFS, as we then also blow the state space, trying to be greedy.
-	// We must do a dijkstras, or maybe actually astar.
-
-	// So, we use a priority queue, where we use some heuristic to incrementally explore the state space.
-	// The heuristic can be: Sum of distances from end (optimistic) for example.
-	// Cache poss, so we don't visit same state several times
-
-	// We want to ensure that the first time we reach a poss, it will be with minimum distance
+    p1 := sources >> map(\s -> dists[s]) >> sum;
 
 	vis := set();
 	pq := priority_queue();
 	push_pq(sources, [-100000, 0], pq);
-	best := 10000000;
 	while pq {
-		((heur, ndist), poss) := pq >> pop;
-		if heur == ndist return -ndist - 1;
+		((heur, dist), poss) := pq >> pop;
+		if heur == -dist return [p1, dist];
 		if poss >> in(vis) continue else insert(poss, vis);
 		
         for off in neighs4([0,0]) {
@@ -54,11 +32,10 @@ fn solve_region_p2(grid) -> {
                 n := s >> vadd(off);
                 if grid[n] == "#" s else n
             });
-			heuristic := poss >> map(\p -> dists[p]) >> maximum; // We want this small
-			push_pq(news, [-heuristic + ndist - 1, ndist - 1], pq);
+			heuristic := news >> map(\p -> dists[p]) >> maximum;
+			push_pq(news, [-heuristic - (dist + 1), dist + 1], pq);
         }
 	}
 }
 
-read("input.txt") >> trim >> split("\n\n") >> map(\>> parse_matrix_dict >> solve_region_p1) >> prod >> print;
-read("input.txt") >> trim >> split("\n\n") >> map(\>> parse_matrix_dict >> solve_region_p2) >> prod >> print;
+read("input.txt") >> trim >> split("\n\n") >> map(\>> parse_matrix_dict >> solve_region) >> \ans -> for i in [0,1] ans >> map(\>> [i]) >> prod >> print;
