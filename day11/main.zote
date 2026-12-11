@@ -1,0 +1,88 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+
+lines_txt := read("input.txt") >> trim >> split("\n");
+lines := lines_txt >> map(\l -> {
+    words := l >> split(" ");
+    nbrs := ints(l);
+    if      words[-4] == 'if' and words[-2] == "<" and words[2] == 'acc' \a -> a + if a < nbrs[1] nbrs[0] else 0 
+    else if words[-4] == 'if' and words[-2] == ">" and words[2] == 'acc' \a -> a + if a > nbrs[1] nbrs[0] else 0 
+    else if words[-4] == 'if' and words[-2] == "<"                       \a ->     if a < nbrs[1] nbrs[0] - a else a 
+    else if words[-4] == 'if' and words[-2] == ">"                       \a ->     if a > nbrs[1] nbrs[0] - a else a 
+    else if                                            words[2] == 'acc' \a -> a + nbrs[0] 
+    else                                                                 \a -> nbrs[0] - a
+});
+
+fn get_item(loc) -> {
+    for line in lines loc = line(loc);
+    loc
+}
+
+if_lines := lines_txt >> map(\l -> {
+    words := l >> split(" ");
+    if      words[-4] == 'if' [words[-2], l >> ints >> [-1]]
+    else nil
+});
+
+rev_lines := lines_txt >> map(\l -> {
+    words := l >> split(" ");
+    nbrs := ints(l);
+    if    words[2] == 'acc' \a -> a - nbrs[0] 
+    else                    \a -> nbrs[0] - a
+});
+
+// start at 2026, then go backwards from the end, using ranges
+fn back_ranges() -> {
+    ranges := [[2026, 2026]];
+    for li in [0:len(lines)] >> rev {
+        next_ranges := [];
+        for range in ranges {
+            if if_lines[li] == nil {
+                range >> map(rev_lines[li]) >> sort >> push(next_ranges);
+            } else {
+                // Now, find how this transforms the range, we know it will still be continuous, so check the new ends
+                (comp, cutoff) := if_lines[li];
+
+                reject_if_range := range >> map(id); // If we will not use the if
+                accept_if_range := range >> map(rev_lines[li]) >> sort; // If we will use the if
+
+                if comp == ">" {
+                    // Accepted if range can only start from cutoff + 1
+                    accept_if_range[0] = max(accept_if_range[0], cutoff + 1);
+                    // Rejected if range can only go to cutoff
+                    reject_if_range[1] = min(reject_if_range[1], cutoff);
+
+                    if accept_if_range[0] <= accept_if_range[1] accept_if_range >> push(next_ranges);
+                    if reject_if_range[0] <= reject_if_range[1] reject_if_range >> push(next_ranges);
+        
+                } else if comp == "<" {
+                    // Accepted if range can only go up to cutoff - 1
+                    accept_if_range[1] = min(accept_if_range[1], cutoff - 1);
+                    // Rejected if range can only start at cutoff
+                    reject_if_range[0] = max(reject_if_range[0], cutoff);
+
+                    if accept_if_range[0] <= accept_if_range[1] accept_if_range >> push(next_ranges);
+                    if reject_if_range[0] <= reject_if_range[1] reject_if_range >> push(next_ranges);
+                }
+            }
+            
+        }
+
+        next_ranges = next_ranges >> sort;
+        
+        // Compact ranges
+        ranges = [next_ranges[0]];
+        for range in next_ranges[1:] {
+            if range[0] - 1 <= ranges[-1][1] {
+                ranges[-1][1] = range[1];
+            } else {
+                range >> push(ranges);
+            }
+        }
+    }
+    ranges >> map(\range -> range[1] - range[0] + 1) >> sum
+}
+
+get_item(2026) >> print;
+back_ranges() >> print;
