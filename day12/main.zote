@@ -1,0 +1,59 @@
+include!("stdlib");
+include!("../aoc.zote");
+
+rooms := read("input.txt") >> trim >> split("\n\n\n") >> map(\r -> [r >> split('\n') >> [0] >> [-3],
+    [1,2] >> map(\i -> r >> split("\n\n") >> [i] >> parse_matrix_dict)
+]) >> dict;
+
+side_mid := read("input.txt") >> split("\n") >> [3] >> len >> div(2);
+mid_points := neighs4([0,0]) >> map(\(dr, dc) -> [side_mid + dr*side_mid, side_mid + dc*side_mid]);
+to_dir := \>> map(\>> div(side_mid) >> sub(1)) >> assert_map(\>> map(abs) >> sum >> eq(1));
+
+// Recursive layer, we want to know how fast it is to go from each dir of one room to the other ends.
+// routing: room_name -> entry -> [exit, dist]
+fn sssp_rec(entry, grid, routing) -> {
+    reach := priority_queue();
+    push_pq(entry, 0, reach);
+    vis := set();
+    dists := [];
+    while reach {
+        (d, (in_dir, pos)) := reach >> pop;
+        // 1: Have we already been here?
+        if [in_dir, pos] >> in(vis) continue;
+        [in_dir, pos] >> insert(vis);
+        // 2: Are we outside the grid?
+        if !in(pos, grid) {
+            // - 1 as we did not actually take the step into this pos, but just before the exit
+            [to_dir(pos >> vadd(in_dir)), d - 1] >> push(dists);
+            continue;
+        }
+        // Otherwise, try to add all neighbors we can reach
+        for (out_dir, delta) in routing[grid[pos]][in_dir] {
+            next_pos := pos >> vadd(out_dir);
+            next_in_dir := out_dir >> map(\>> mul(-1));
+            [next_in_dir, next_pos] >> push_pq(d + delta + 1, reach);
+        }
+    }
+    return dists;
+}
+
+// Use first non-recursive layer as if recursive
+dists := [
+    ["#", neighs4([0,0]) >> map(\p -> [p, []]) >> dict],
+    [".", neighs4([0,0]) >> map(\p -> [p, neighs4([0,0]) >> filter(\>> neq(p)) >> zip([0,0,0])]) >> dict]
+] >> dict;
+
+// Recursive sssp, using the last layers infox
+for layer in [0:10] {
+    dists = rooms >> keys >> map(\rn -> {
+        room_dict := mid_points >> map(\entry -> {
+            entry_dict := sssp_rec([to_dir(entry), entry], rooms[rn][layer == 0], dists);
+            [to_dir(entry), entry_dict]
+        }) >> dict; 
+        [rn, room_dict]
+    }) >> dict;
+}
+
+// Find shortest path of room T
+dists["T"][[0, -1]] >> filter(\(out, d) -> out == [0,1]) >> [0] >> [1] >> print;
+

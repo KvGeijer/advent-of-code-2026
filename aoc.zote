@@ -120,3 +120,12 @@ fn chunk_by(coll, size) -> {
 	}
 	return out;
 }
+
+fn assert_map(data, f)-> {
+	if !f(data) {
+		print("Failed assert!");
+		// Crash
+		assert_map();
+	}
+	data
+}
